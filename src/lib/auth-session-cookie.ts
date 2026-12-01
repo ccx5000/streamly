@@ -105,11 +105,16 @@ export function parseCredentialsFromSessionJson(
       typeof c.username === "string" &&
       typeof c.password === "string"
     ) {
-      return {
+      const creds: XtreamCredentials = {
         server: c.server.trim(),
         username: c.username.trim(),
         password: c.password,
       };
+      if (c.type === "stalker" && typeof c.mac === "string" && c.mac) {
+        creds.type = "stalker";
+        creds.mac = c.mac;
+      }
+      return creds;
     }
   } catch {
     /* noop */
@@ -169,6 +174,10 @@ export function encodeSessionCookiePayload(creds: XtreamCredentials): string {
     username: creds.username.trim(),
     password: creds.password,
   };
+  if (creds.type === "stalker" && creds.mac) {
+    trimmed.type = "stalker";
+    trimmed.mac = creds.mac;
+  }
   return encodeEncryptedJson({ creds: trimmed });
 }
 

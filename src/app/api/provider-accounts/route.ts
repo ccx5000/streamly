@@ -14,7 +14,7 @@ import {
   encryptProviderCredentials,
   ProviderCryptoError,
 } from "@/lib/provider-account-crypto";
-import { authenticateXtreamPanel } from "@/lib/xtream-panel-auth";
+import { authenticateIptvProvider } from "@/lib/xtream-panel-auth";
 import { recordIptvApiError } from "@/lib/iptv-api-error-metrics";
 import type { XtreamCredentials } from "@/lib/xtream-types";
 import { desc, eq } from "drizzle-orm";
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 
   let accountResponse;
   try {
-    accountResponse = await authenticateXtreamPanel(creds);
+    accountResponse = await authenticateIptvProvider(creds);
   } catch {
     recordIptvApiError("provider_verify_failed");
     return NextResponse.json(

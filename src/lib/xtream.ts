@@ -10,6 +10,7 @@ import type {
   VodStream,
   XtreamCredentials,
 } from "./xtream-types";
+import { isStalkerCredentials } from "./xtream-types";
 import { runEpgFetch } from "./epg-fetch-limiter";
 import {
   isXtreamCatalogCacheAction,
@@ -91,6 +92,27 @@ export function buildDirectSourceProxyUrl(directSource: string): string {
 }
 
 /**
+ * Stalker playback goes through a MAC-authenticated `create_link` handshake,
+ * so the URL points at our resolver route instead of the provider directly.
+ */
+function buildStalkerLinkUrl(
+  creds: XtreamCredentials,
+  kind: "itv" | "vod" | "series",
+  id: string | number,
+  opts?: { cmd?: string; ep?: number }
+): string {
+  const params = new URLSearchParams({
+    portal: normalizeServer(creds.server),
+    mac: creds.mac || creds.username,
+    kind,
+    id: String(id),
+  });
+  if (opts?.cmd) params.set("cmd", opts.cmd);
+  if (opts?.ep !== undefined) params.set("ep", String(opts.ep));
+  return `/api/stalker/link?${params.toString()}`;
+}
+
+/**
  * Live playback URL. Many event / PPV channels only work via `direct_source`
  * from the provider; the default …/live/…/id.m3u8 path is empty or invalid.
  */
@@ -98,6 +120,9 @@ export function buildLivePlayUrl(
   creds: XtreamCredentials,
   stream: Pick<LiveStream, "stream_id" | "direct_source">
 ): string {
+  if (isStalkerCredentials(creds)) {
+    return buildStalkerLinkUrl(creds, "itv", stream.stream_id);
+  }
   let ds = stream.direct_source?.trim();
   if (ds?.startsWith("//")) ds = `https:${ds}`;
   if (ds && /^https?:\/\//i.test(ds)) {
@@ -114,6 +139,9 @@ export function buildMoviePlayUrl(
   creds: XtreamCredentials,
   movie: Pick<VodStream, "stream_id" | "container_extension" | "direct_source">
 ): string {
+  if (isStalkerCredentials(creds)) {
+    return buildStalkerLinkUrl(creds, "vod", movie.stream_id);
+  }
   let ds = movie.direct_source?.trim();
   if (ds?.startsWith("//")) ds = `https:${ds}`;
   if (ds && /^https?:\/\//i.test(ds)) {
@@ -129,8 +157,18 @@ export function buildMoviePlayUrl(
  */
 export function buildSeriesEpisodePlayUrl(
   creds: XtreamCredentials,
-  episode: Pick<SeriesEpisode, "id" | "direct_source" | "container_extension">
+  episode: Pick<
+    SeriesEpisode,
+    "id" | "direct_source" | "container_extension" | "custom_sid"
+  >
 ): string {
+  if (isStalkerCredentials(creds)) {
+    const sid = episode.custom_sid ?? "";
+    const sep = sid.indexOf("|");
+    const seriesId = sep === -1 ? "" : sid.slice(0, sep);
+    const cmd = sep === -1 ? "" : sid.slice(sep + 1);
+    return buildStalkerLinkUrl(creds, "series", seriesId, { cmd });
+  }
   let ds = episode.direct_source?.trim();
   if (ds?.startsWith("//")) ds = `https:${ds}`;
   if (ds && /^https?:\/\//i.test(ds)) {
@@ -264,6 +302,10 @@ async function call<T>(
     "x-iptv-username": creds.username.trim(),
     "x-iptv-password": creds.password,
   };
+  if (isStalkerCredentials(creds)) {
+    headers["x-iptv-type"] = "stalker";
+    headers["x-iptv-mac"] = creds.mac || creds.username.trim();
+  }
   const tok = opts?.turnstileToken?.trim();
   if (tok) headers["x-turnstile-token"] = tok;
 
@@ -745,6 +787,13 @@ export function buildStreamUrl(
   streamId: number,
   ext?: string
 ): string {
+  if (isStalkerCredentials(creds)) {
+    return buildStalkerLinkUrl(
+      creds,
+      kind === "live" ? "itv" : kind === "movie" ? "vod" : "series",
+      streamId
+    );
+  }
   const user = encodeURIComponent(creds.username);
   const pass = encodeURIComponent(creds.password);
   const path =

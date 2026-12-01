@@ -1,8 +1,23 @@
+/**
+ * Provider login. Xtream panels use username + password; Stalker portals
+ * authenticate by MAC address (`type: "stalker"`, `mac` set, `username`
+ * carries the normalized MAC so dedupe/labels keep working).
+ */
 export type XtreamCredentials = {
   server: string;
   username: string;
   password: string;
+  /** Absent = classic Xtream panel. */
+  type?: "xtream" | "stalker";
+  /** Normalized `AA:BB:CC:DD:EE:FF` — stalker connections only. */
+  mac?: string;
 };
+
+export function isStalkerCredentials(
+  creds: XtreamCredentials | null | undefined
+): boolean {
+  return creds?.type === "stalker";
+}
 
 export type UserInfo = {
   username: string;

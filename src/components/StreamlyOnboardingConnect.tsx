@@ -10,6 +10,10 @@ import {
 } from "@/lib/provider-account-client";
 import { persistIptvAfterBrowserLogin } from "@/lib/persist-iptv-session-client";
 import { tryParseM3uPortalUrl } from "@/lib/provider-account-label";
+import {
+  normalizeMacAddress,
+  normalizeStalkerPortal,
+} from "@/lib/stalker/stalker-types";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site-brand";
 import { cn, normalizeServer } from "@/lib/utils";
 import { xtream } from "@/lib/xtream";
@@ -32,7 +36,17 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type Tab = "xtream" | "m3u" | "pin";
+type Tab = "xtream" | "m3u" | "stalker" | "pin";
+
+/** Accept portals pasted with an embedded MAC (`…/c/?mac=00:1A:79:…`). */
+function extractMacFromPortalUrl(input: string): string | null {
+  try {
+    const u = new URL(input.trim());
+    return normalizeMacAddress(u.searchParams.get("mac") ?? "");
+  } catch {
+    return null;
+  }
+}
 
 const TURNSTILE_SITE_KEY =
   typeof process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY === "string"
@@ -61,6 +75,8 @@ export function StreamlyOnboardingConnect() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [m3u, setM3u] = useState("");
+  const [stalkerPortal, setStalkerPortal] = useState("");
+  const [stalkerMac, setStalkerMac] = useState("");
   const [pin, setPin] = useState("");
   const [tab, setTab] = useState<Tab>(() => defaultTvJoinTab(tvHints));
   const [loading, setLoading] = useState(false);
@@ -163,8 +179,30 @@ export function StreamlyOnboardingConnect() {
     setError(null);
     setLoading(true);
     try {
-      let creds: { server: string; username: string; password: string };
-      if (activeTab === "m3u") {
+      let creds: {
+        server: string;
+        username: string;
+        password: string;
+        type?: "xtream" | "stalker";
+        mac?: string;
+      };
+      if (activeTab === "stalker") {
+        const portal = normalizeStalkerPortal(stalkerPortal);
+        const mac =
+          normalizeMacAddress(stalkerMac) ?? extractMacFromPortalUrl(stalkerPortal);
+        if (!portal || !mac) {
+          throw new Error(
+            "Enter the portal URL and your MAC address (e.g. 00:1A:79:XX:XX:XX)."
+          );
+        }
+        creds = {
+          server: portal,
+          username: mac,
+          password: "",
+          type: "stalker",
+          mac,
+        };
+      } else if (activeTab === "m3u") {
         const parsed = tryParseM3uPortalUrl(m3u);
         if (!parsed) {
           throw new Error(
@@ -274,6 +312,7 @@ export function StreamlyOnboardingConnect() {
   const tabs = useMemo(() => {
     const core = [
       { id: "xtream" as const, label: "Xtream" },
+      { id: "stalker" as const, label: "Stalker" },
       { id: "m3u" as const, label: "M3U" },
     ];
     if (!showPinTab) return core;
@@ -440,7 +479,28 @@ export function StreamlyOnboardingConnect() {
             </form>
           ) : (
             <form onSubmit={submitPasswordLogin} className="space-y-4">
-              {activeTab === "xtream" ? (
+              {activeTab === "stalker" ? (
+                <>
+                  <OnboardingField
+                    id="onb-stalker-portal"
+                    icon={<LinkIcon className="size-4" />}
+                    label="Portal URL"
+                    placeholder="http://portal.example.tld/c/"
+                    value={stalkerPortal}
+                    onChange={setStalkerPortal}
+                    autoComplete="url"
+                  />
+                  <OnboardingField
+                    id="onb-stalker-mac"
+                    icon={<AtSign className="size-4" />}
+                    label="MAC address"
+                    placeholder="00:1A:79:XX:XX:XX"
+                    value={stalkerMac}
+                    onChange={setStalkerMac}
+                    autoComplete="off"
+                  />
+                </>
+              ) : activeTab === "xtream" ? (
                 <>
                   <OnboardingField
                     id="onb-server"

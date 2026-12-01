@@ -60,6 +60,10 @@ export function encryptProviderCredentials(
     username: creds.username.trim(),
     password: creds.password,
   };
+  if (creds.type === "stalker" && creds.mac) {
+    trimmed.type = "stalker";
+    trimmed.mac = creds.mac;
+  }
   const key = getProviderEncryptKey(userId, accountId);
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -95,11 +99,16 @@ export function decryptProviderCredentials(
       typeof o.username === "string" &&
       typeof o.password === "string"
     ) {
-      return {
+      const creds: XtreamCredentials = {
         server: o.server.trim(),
         username: o.username.trim(),
         password: o.password,
       };
+      if (o.type === "stalker" && typeof o.mac === "string" && o.mac) {
+        creds.type = "stalker";
+        creds.mac = o.mac;
+      }
+      return creds;
     }
   } catch {
     /* noop */

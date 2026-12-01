@@ -5,6 +5,7 @@ export function iptvCredentialsFingerprint(
   creds: XtreamCredentials
 ): string {
   return [
+    creds.type ?? "xtream",
     normalizeServer(creds.server),
     creds.username.trim().toLowerCase(),
     creds.password,
