@@ -143,6 +143,9 @@ export const useAuth = create<AuthState>()(
             server: normalizeServer(creds.server),
             username: creds.username.trim(),
             password: creds.password,
+            ...(creds.type === "stalker" && creds.mac
+              ? { type: "stalker" as const, mac: creds.mac }
+              : {}),
           },
         }),
       setAccount: (account) => set({ account }),

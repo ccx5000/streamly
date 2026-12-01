@@ -4,9 +4,48 @@ import { tryHandleReviewPanelRequest } from "@/lib/review-panel/handler";
 import type { AuthResponse, XtreamCredentials } from "@/lib/xtream-types";
 import { tryParseHttpUrl } from "@/lib/utils";
 import { fetchXtreamPanelWithRetry } from "@/lib/xtream-upstream-fetch";
+import {
+  normalizeMacAddress,
+  normalizeStalkerPortal,
+} from "@/lib/stalker/stalker-types";
+import { verifyStalkerConnection } from "@/lib/stalker/stalker-client";
 
 const XTREAM_UA =
   "Mozilla/5.0 (Linux; Android 9; SM-G960F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 IPTVSmartersPlayer/3.1.5";
+
+/**
+ * Authenticate directly against the user&apos;s IPTV provider (server-side).
+ * Dispatches to the Stalker MAC handshake for portal connections.
+ */
+export async function authenticateIptvProvider(
+  creds: XtreamCredentials,
+  signal?: AbortSignal
+): Promise<AuthResponse> {
+  if (creds.type === "stalker") {
+    const portal = normalizeStalkerPortal(creds.server);
+    const mac = normalizeMacAddress(creds.mac || creds.username);
+    const host = portal ? new URL(portal).hostname : creds.server;
+    const port = portal ? new URL(portal).port || "80" : "80";
+    const protocol = portal?.startsWith("https") ? "https" : "http";
+    const accepted =
+      portal !== null &&
+      mac !== null &&
+      (await verifyStalkerConnection({ portalUrl: portal, mac }));
+    return {
+      user_info: {
+        username: mac ?? creds.username,
+        password: "",
+        auth: accepted ? 1 : 0,
+        status: accepted ? "Active" : "Rejected",
+        message: accepted
+          ? "Stalker portal"
+          : "Portal did not accept this MAC address",
+      },
+      server_info: { url: host, port, server_protocol: protocol },
+    } as unknown as AuthResponse;
+  }
+  return authenticateXtreamPanel(creds, signal);
+}
 
 /**
  * Authenticate directly against the user&apos;s Xtream panel (server-side).

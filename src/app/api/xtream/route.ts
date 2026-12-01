@@ -11,6 +11,7 @@ import {
   isXtreamEpgAction,
 } from "@/lib/xtream-epg-actions";
 import { tryHandleReviewPanelRequest } from "@/lib/review-panel/handler";
+import { tryHandleStalkerProxyRequest } from "@/lib/stalker/stalker-proxy";
 import { extractXtreamEpgPayload } from "@/lib/xtream";
 import {
   getXtreamUpstreamCached,
@@ -76,6 +77,19 @@ export async function GET(req: NextRequest) {
     }
     headers.set("X-Xtream-Cache", "review-panel");
     return NextResponse.json(review, { headers });
+  }
+
+  if (creds.type === "stalker") {
+    const stalkerParams: Record<string, string> = {};
+    for (const [k, v] of url.searchParams.entries()) {
+      if (k === "u") continue;
+      stalkerParams[k] = v;
+    }
+    const stalkerResponse = await tryHandleStalkerProxyRequest(
+      creds,
+      stalkerParams
+    );
+    if (stalkerResponse) return stalkerResponse;
   }
 
   const serverUrl = tryParseHttpUrl(creds.server);

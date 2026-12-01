@@ -4,6 +4,7 @@ import {
   xtreamUpstreamCacheKey,
 } from "@/lib/xtream-upstream-cache";
 import { isXtreamCatalogCacheAction } from "@/lib/xtream-catalog-cache";
+import { fetchStalkerBridgeJson } from "@/lib/stalker/stalker-bridge";
 import { EMPTY_XTREAM_EPG, isXtreamEpgAction } from "@/lib/xtream-epg-actions";
 import { tryHandleReviewPanelRequest } from "@/lib/review-panel/handler";
 
@@ -23,6 +24,19 @@ export async function fetchXtreamUpstreamJson(
   params: Record<string, string>,
   opts?: { signal?: AbortSignal }
 ): Promise<unknown> {
+  if ((creds as XtreamServerCreds & { type?: string }).type === "stalker") {
+    const bridged = await fetchStalkerBridgeJson(
+      creds as unknown as Parameters<typeof fetchStalkerBridgeJson>[0],
+      params
+    );
+    if (bridged === null) {
+      throw new Error(
+        `stalker portal does not support action "${params.action ?? ""}"`
+      );
+    }
+    return bridged;
+  }
+
   const action = params.action ?? null;
   const review = tryHandleReviewPanelRequest(creds, params);
   if (review !== null) {

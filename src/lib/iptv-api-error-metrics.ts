@@ -12,7 +12,9 @@ export type IptvApiErrorCategory =
   | "stream_upstream_4xx"
   | "stream_upstream_5xx"
   | "stream_rate_limited"
-  | "vod_transcode_busy";
+  | "vod_transcode_busy"
+  | "stalker_link_unresolved"
+  | "stalker_link_error";
 
 const CATEGORIES: IptvApiErrorCategory[] = [
   "missing_credentials",
@@ -24,6 +26,8 @@ const CATEGORIES: IptvApiErrorCategory[] = [
   "stream_upstream_5xx",
   "stream_rate_limited",
   "vod_transcode_busy",
+  "stalker_link_unresolved",
+  "stalker_link_error",
 ];
 
 type MinuteBucket = Partial<Record<IptvApiErrorCategory, number>>;

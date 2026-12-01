@@ -10,7 +10,7 @@ import {
   decryptProviderCredentials,
   ProviderCryptoError,
 } from "@/lib/provider-account-crypto";
-import { authenticateXtreamPanel } from "@/lib/xtream-panel-auth";
+import { authenticateIptvProvider } from "@/lib/xtream-panel-auth";
 import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx) {
 
   let accountResponse;
   try {
-    accountResponse = await authenticateXtreamPanel(creds);
+    accountResponse = await authenticateIptvProvider(creds);
   } catch {
     return NextResponse.json(
       { error: "Could not reach IPTV server with saved credentials." },
